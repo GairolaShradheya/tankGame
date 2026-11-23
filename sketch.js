@@ -1,16 +1,19 @@
 const r = require("raylib");
-const { createTank, drawTank } = require("./tank");
+const { createTank, drawTank, rotateLeft, rotateRight } = require("./tank");
 
 const setup = function () {
     r.InitWindow(800, 800, "Game");
     r.SetTargetFPS(60);
 
-    const mainTank = createTank(200, 150, 70, 80, r.GREEN);
+    const mainTank = createTank(200, 150, 70, 60, 3, r.GREEN);
 
     return { mainTank };
 };
 
-const update = function (world) {};
+const update = function (world) {
+    if (r.IsKeyDown(r.KEY_LEFT)) rotateLeft(world.mainTank);
+    if (r.IsKeyDown(r.KEY_RIGHT)) rotateRight(world.mainTank);
+};
 
 const draw = function (world) {
     r.BeginDrawing();
