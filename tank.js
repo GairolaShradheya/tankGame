@@ -47,9 +47,43 @@ const rotateRight = function (tank) {
     tank.rotation += 2;
 };
 
+const direction = {
+    forward: 1,
+    backward: -1,
+};
+
+const updateCoordinates = function (position, speed, angle, direction) {
+    position.x +=
+        -speed * Math.sin((angle * Math.PI) / 180) * Math.SQRT2 * direction;
+    position.y +=
+        speed * Math.cos((angle * Math.PI) / 180) * Math.SQRT2 * direction;
+};
+
+const goAhead = function (tank) {
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.forward);
+    updateCoordinates(
+        tank.gun.rect,
+        tank.speed,
+        tank.rotation,
+        direction.forward,
+    );
+};
+
+const goBackward = function (tank) {
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.backward);
+    updateCoordinates(
+        tank.gun.rect,
+        tank.speed,
+        tank.rotation,
+        direction.backward,
+    );
+};
+
 module.exports = {
     createTank,
     drawTank,
     rotateLeft,
     rotateRight,
+    goAhead,
+    goBackward,
 };
