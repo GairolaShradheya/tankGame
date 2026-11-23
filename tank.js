@@ -32,6 +32,19 @@ const createTank = function (x, y, width, height, speed, colour) {
     };
 };
 
+const createBullet = function (gunRect, rotation, speed) {
+    const { x, y, width } = gunRect;
+    return {
+        center: {
+            x,
+            y,
+        },
+        radius: width / 4,
+        rotation: rotation,
+        speed,
+    };
+};
+
 const drawTank = function (tank) {
     const { rect, origin, gun, rotation, colour } = tank;
 
@@ -79,11 +92,29 @@ const goBackward = function (tank) {
     );
 };
 
+const fire = function (tank) {
+    for (const bullet of tank.bullets) {
+        updateCoordinates(
+            bullet.center,
+            bullet.speed,
+            bullet.rotation,
+            direction.forward,
+        );
+        if (
+            Math.abs(bullet.center.x) >= 800 ||
+            Math.abs(bullet.center.y) >= 800
+        )
+            tank.bullets.shift();
+    }
+};
+
 module.exports = {
     createTank,
+    createBullet,
     drawTank,
     rotateLeft,
     rotateRight,
     goAhead,
     goBackward,
+    fire,
 };
