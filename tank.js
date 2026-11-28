@@ -1,7 +1,9 @@
 const r = require("raylib");
+const { checkCollisionWithBullet } = require("./geometry");
 
-const createTank = function (x, y, width, height, speed, colour) {
+const createTank = function (name, x, y, width, height, speed, colour) {
     return {
+        name,
         rect: {
             x,
             y,
@@ -52,17 +54,28 @@ const drawTank = function (tank) {
     r.DrawRectanglePro(gun.rect, gun.origin, rotation, colour);
 };
 
-const rotateLeft = function (tank) {
-    tank.rotation += -2;
+const drawTanks = function (tanks) {
+    for (const tank of tanks) {
+        drawTank(tank);
+    }
 };
 
+const rotateLeft = function (tank) {
+    if (tank.rotation <= 0) tank.rotation = 360;
+    tank.rotation += -2;
+};
 const rotateRight = function (tank) {
+    if (tank.rotation >= 360) tank.rotation = 0;
     tank.rotation += 2;
 };
 
 const direction = {
     forward: 1,
     backward: -1,
+    static: 0,
+};
+const getTankDirection = function (angle) {
+    return angle >= 0 && angle <= 180 ? -1 : 1;
 };
 
 const updateCoordinates = function (position, speed, angle, direction) {
@@ -73,26 +86,41 @@ const updateCoordinates = function (position, speed, angle, direction) {
 };
 
 const goAhead = function (tank) {
-    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.forward);
-    updateCoordinates(
-        tank.gun.rect,
-        tank.speed,
-        tank.rotation,
-        direction.forward,
-    );
+    const isOnBoundry =
+        (tank.rect.x >= 1200 && tank.rotation >= 180) ||
+        (tank.rect.x <= 0 && tank.rotation <= 180) ||
+        (tank.rect.y <= 0 && tank.rotation >= 90 && tank.rotation <= 270) ||
+        (tank.rect.y >= 800 && (tank.rotation >= 270 || tank.rotation <= 90));
+
+    const dir = isOnBoundry ? direction.static : direction.forward;
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, dir);
+    updateCoordinates(tank.gun.rect, tank.speed, tank.rotation, dir);
 };
 
 const goBackward = function (tank) {
-    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.backward);
-    updateCoordinates(
-        tank.gun.rect,
-        tank.speed,
-        tank.rotation,
-        direction.backward,
-    );
+    const isOnBoundry =
+        (tank.rect.x >= 1200 && tank.rotation <= 180) ||
+        (tank.rect.x <= 0 && tank.rotation >= 180) ||
+        (tank.rect.y >= 800 && tank.rotation >= 90 && tank.rotation <= 270) ||
+        (tank.rect.y <= 0 && (tank.rotation >= 270 || tank.rotation <= 90));
+
+    const dir = isOnBoundry ? direction.static : direction.backward;
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, dir);
+    updateCoordinates(tank.gun.rect, tank.speed, tank.rotation, dir);
 };
 
-const fire = function (tank) {
+const unshiftRec = function (rect, origin) {
+    return {
+        x: rect.x - origin.x,
+        y: rect.y - origin.y,
+        width: rect.width,
+        height: rect.height,
+    };
+};
+
+const updateBullet = function (tank, tank2) {
+    tank.fire = true;
+
     for (const bullet of tank.bullets) {
         updateCoordinates(
             bullet.center,
@@ -101,20 +129,32 @@ const fire = function (tank) {
             direction.forward,
         );
         if (
-            Math.abs(bullet.center.x) >= 800 ||
-            Math.abs(bullet.center.y) >= 800
-        )
+            Math.abs(bullet.center.x) >= 1200 ||
+            Math.abs(bullet.center.y) >= 1200
+        ) {
             tank.bullets.shift();
+        }
+
+        if (
+            checkCollisionWithBullet(
+                bullet,
+                unshiftRec(tank2.rect, tank2.origin),
+            )
+        ) {
+            return { status: true, cause: `${tank.name} won` };
+        }
     }
+    return { status: false };
 };
 
 module.exports = {
     createTank,
     createBullet,
     drawTank,
+    drawTanks,
     rotateLeft,
     rotateRight,
     goAhead,
     goBackward,
-    fire,
+    updateBullet,
 };
