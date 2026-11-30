@@ -1,5 +1,5 @@
 const r = require("raylib");
-const { checkCollisionWithBullet } = require("./geometry");
+const { checkCollisionWithBullet, checkCollisionRecs } = require("./geometry");
 
 const createTank = function (name, x, y, width, height, speed, colour) {
     return {
@@ -28,7 +28,7 @@ const createTank = function (name, x, y, width, height, speed, colour) {
         },
         rotation: 180,
         bullets: [],
-        fire: false,
+        health: 10,
         speed,
         colour,
     };
@@ -47,11 +47,33 @@ const createBullet = function (gunRect, rotation, speed) {
     };
 };
 
+const createObstacle = function (x, y, width, height) {
+    return {
+        rect: {
+            x,
+            y,
+            width,
+            height,
+        },
+        colour: r.GRAY,
+    };
+};
+
 const drawTank = function (tank) {
     const { rect, origin, gun, rotation, colour } = tank;
 
     r.DrawRectanglePro(rect, origin, rotation, colour);
     r.DrawRectanglePro(gun.rect, gun.origin, rotation, colour);
+};
+
+const drawObstacle = function (obstacle) {
+    r.DrawRectangleRec(obstacle.rect, obstacle.colour);
+};
+
+const drawObstacles = function (obstacles) {
+    for (const obstacle of obstacles) {
+        drawObstacle(obstacle);
+    }
 };
 
 const drawTanks = function (tanks) {
@@ -74,41 +96,6 @@ const direction = {
     backward: -1,
     static: 0,
 };
-const getTankDirection = function (angle) {
-    return angle >= 0 && angle <= 180 ? -1 : 1;
-};
-
-const updateCoordinates = function (position, speed, angle, direction) {
-    position.x +=
-        -speed * Math.sin((angle * Math.PI) / 180) * Math.SQRT2 * direction;
-    position.y +=
-        speed * Math.cos((angle * Math.PI) / 180) * Math.SQRT2 * direction;
-};
-
-const goAhead = function (tank) {
-    const isOnBoundry =
-        (tank.rect.x >= 1200 && tank.rotation >= 180) ||
-        (tank.rect.x <= 0 && tank.rotation <= 180) ||
-        (tank.rect.y <= 0 && tank.rotation >= 90 && tank.rotation <= 270) ||
-        (tank.rect.y >= 800 && (tank.rotation >= 270 || tank.rotation <= 90));
-
-    const dir = isOnBoundry ? direction.static : direction.forward;
-    updateCoordinates(tank.rect, tank.speed, tank.rotation, dir);
-    updateCoordinates(tank.gun.rect, tank.speed, tank.rotation, dir);
-};
-
-const goBackward = function (tank) {
-    const isOnBoundry =
-        (tank.rect.x >= 1200 && tank.rotation <= 180) ||
-        (tank.rect.x <= 0 && tank.rotation >= 180) ||
-        (tank.rect.y >= 800 && tank.rotation >= 90 && tank.rotation <= 270) ||
-        (tank.rect.y <= 0 && (tank.rotation >= 270 || tank.rotation <= 90));
-
-    const dir = isOnBoundry ? direction.static : direction.backward;
-    updateCoordinates(tank.rect, tank.speed, tank.rotation, dir);
-    updateCoordinates(tank.gun.rect, tank.speed, tank.rotation, dir);
-};
-
 const unshiftRec = function (rect, origin) {
     return {
         x: rect.x - origin.x,
@@ -118,40 +105,98 @@ const unshiftRec = function (rect, origin) {
     };
 };
 
-const updateBullet = function (tank, tank2) {
+const updateCoordinates = function (position, speed, angle, direction) {
+    position.x +=
+        -speed * Math.sin((angle * Math.PI) / 180) * Math.SQRT2 * direction;
+    position.y +=
+        speed * Math.cos((angle * Math.PI) / 180) * Math.SQRT2 * direction;
+};
+
+const goAhead = function (tank, obstacles) {
+    const rect = unshiftRec(tank.rect, tank.origin);
+    let isOnBoundry =
+        (rect.x + rect.width >= 1200 && tank.rotation >= 180) ||
+        (rect.x <= 0 && tank.rotation <= 180) ||
+        (rect.y <= 0 && tank.rotation >= 90 && tank.rotation <= 270) ||
+        (rect.y + rect.height >= 800 &&
+            (tank.rotation >= 270 || tank.rotation <= 90));
+
+    // for (const obstacle of obstacles) {
+    //     if (checkCollisionRecs(rect, obstacle.rect)) return;
+    // }
+    if (isOnBoundry) return;
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.forward);
+    updateCoordinates(
+        tank.gun.rect,
+        tank.speed,
+        tank.rotation,
+        direction.forward,
+    );
+};
+
+const goBackward = function (tank) {
+    const rect = unshiftRec(tank.rect, tank.origin);
+    const isOnBoundry =
+        (rect.x + rect.width >= 1200 && tank.rotation <= 180) ||
+        (rect.x <= 0 && tank.rotation >= 180) ||
+        (rect.y + rect.height >= 800 &&
+            tank.rotation >= 90 &&
+            tank.rotation <= 270) ||
+        (rect.y <= 0 && (tank.rotation >= 270 || tank.rotation <= 90));
+
+    if (isOnBoundry) return;
+    updateCoordinates(tank.rect, tank.speed, tank.rotation, direction.backward);
+    updateCoordinates(
+        tank.gun.rect,
+        tank.speed,
+        tank.rotation,
+        direction.backward,
+    );
+};
+
+const updateBullet = function (tank, tank2, obstacles) {
     tank.fire = true;
 
     for (const bullet of tank.bullets) {
-        updateCoordinates(
-            bullet.center,
-            bullet.speed,
-            bullet.rotation,
-            direction.forward,
-        );
         if (
             Math.abs(bullet.center.x) >= 1200 ||
             Math.abs(bullet.center.y) >= 1200
         ) {
             tank.bullets.shift();
+            continue;
         }
-
         if (
             checkCollisionWithBullet(
                 bullet,
                 unshiftRec(tank2.rect, tank2.origin),
             )
         ) {
-            return { status: true, cause: `${tank.name} won` };
+            tank2.health--;
+            tank.bullets.shift();
+            continue;
         }
+        for (const obstacle of obstacles) {
+            if (checkCollisionWithBullet(bullet, obstacle.rect)) {
+                tank.bullets.shift();
+                continue;
+            }
+        }
+        updateCoordinates(
+            bullet.center,
+            bullet.speed,
+            bullet.rotation,
+            direction.forward,
+        );
     }
-    return { status: false };
 };
 
 module.exports = {
     createTank,
     createBullet,
+    createObstacle,
     drawTank,
     drawTanks,
+    drawObstacles,
     rotateLeft,
     rotateRight,
     goAhead,

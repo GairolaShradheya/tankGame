@@ -8,21 +8,26 @@ const {
 const {
     createTank,
     createBullet,
+    createObstacle,
     drawTank,
     drawTanks,
+    drawObstacles,
     rotateLeft,
     rotateRight,
     goAhead,
     goBackward,
     updateBullet,
+    unshiftRec,
 } = require("./tank");
 
-const generateRandomTanks = function (arr, numberOfTanks) {
+const generateRandomObstacle = function (numberOfTanks) {
+    const obstacles = [];
     for (let i = 0; i < numberOfTanks; i++) {
-        const randomX = getRandom(0, 800);
-        const randomY = getRandom(0, 800);
-        arr.push(createTank(randomX, randomY, 60, 50, 3, r.RED));
+        const randomX = getRandom(100, 1100);
+        const randomY = getRandom(100, 700);
+        obstacles.push(createObstacle(randomX, randomY, 20, 30, r.RED));
     }
+    return obstacles;
 };
 
 const setup = function () {
@@ -57,10 +62,12 @@ const setup = function () {
         cause: "",
     };
 
-    return { game, tanks: { mainTank, enemyTank } };
+    const obstacles = generateRandomObstacle(5);
+
+    return { game, tanks: { mainTank, enemyTank }, obstacles };
 };
 
-function checkKeyPressed(enemyTank, mainTank, game) {
+function checkKeyPressed(enemyTank, mainTank, game, obstacles) {
     if (r.IsKeyDown(r.KEY_A)) rotateLeft(enemyTank);
     if (r.IsKeyDown(r.KEY_D)) rotateRight(enemyTank);
     if (r.IsKeyDown(r.KEY_W)) goAhead(enemyTank);
@@ -72,9 +79,9 @@ function checkKeyPressed(enemyTank, mainTank, game) {
     }
     if (r.IsKeyDown(r.KEY_LEFT)) rotateLeft(mainTank);
     if (r.IsKeyDown(r.KEY_RIGHT)) rotateRight(mainTank);
-    if (r.IsKeyDown(r.KEY_UP)) goAhead(mainTank);
+    if (r.IsKeyDown(r.KEY_UP)) goAhead(mainTank, obstacles);
     if (r.IsKeyDown(r.KEY_DOWN)) goBackward(mainTank);
-    if (r.IsKeyPressed(r.KEY_SPACE)) {
+    if (r.IsKeyPressed(r.KEY_SPACE) || r.IsKeyDown(r.KEY_M)) {
         mainTank.bullets.push(
             createBullet(mainTank.gun.rect, mainTank.rotation, 10),
         );
@@ -82,46 +89,56 @@ function checkKeyPressed(enemyTank, mainTank, game) {
     if (r.IsKeyDown(r.KEY_R)) game.isOver = false;
 }
 
-const controlTank = function (tank1, tank2, game) {
-    const isCollided = updateBullet(tank1, tank2);
-    if (isCollided.status) {
-        game.cause = isCollided.cause;
-        game.isOver = true;
-    }
-};
-
 const update = function (world) {
     if (world.game.isOver) return;
     const { mainTank, enemyTank } = world.tanks;
 
-    checkKeyPressed(enemyTank, mainTank, world.game);
+    checkKeyPressed(enemyTank, mainTank, world.game, world.obstacles);
 
-    controlTank(mainTank, enemyTank, world.game);
-    controlTank(enemyTank, mainTank, world.game);
+    updateBullet(mainTank, enemyTank, world.obstacles);
+    updateBullet(enemyTank, mainTank, world.obstacles);
+
+    if (mainTank.health <= 0) {
+        world.game.cause = `Red Won.`;
+        world.game.isOver = true;
+        return;
+    }
+    if (enemyTank.health <= 0) {
+        world.game.cause = `Green Won.`;
+        world.game.isOver = true;
+        return;
+    }
     if (checkCollisionRecs(mainTank.rect, enemyTank.rect)) {
         world.game.isOver = true;
         world.game.cause = "Tanks crashed.";
+        return;
     }
 };
 
 const draw = function (world) {
+    const { mainTank, enemyTank } = world.tanks;
     r.BeginDrawing();
     r.ClearBackground(r.WHITE);
 
-    drawTank(world.tanks.mainTank);
-    drawTank(world.tanks.enemyTank);
+    drawTank(mainTank);
+    drawTank(enemyTank);
+    drawObstacles(world.obstacles);
 
     if (world.game.isOver) {
-        r.DrawText(`GAME OVER\n${world.game.cause}`, 100, 300, 50, r.RED);
+        r.DrawText(`GAME OVER\n\t${world.game.cause}`, 100, 300, 50, r.VIOLET);
     }
-    for (const bullet of world.tanks.mainTank.bullets) {
+
+    for (const bullet of mainTank.bullets) {
         r.DrawCircleV(bullet.center, bullet.radius, r.GREEN);
     }
-    for (const bullet of world.tanks.enemyTank.bullets) {
+    for (const bullet of enemyTank.bullets) {
         r.DrawCircleV(bullet.center, bullet.radius, r.RED);
     }
 
-    // drawTanks(world.tanks.enemyTanks);
+    r.DrawText(`Health : ${mainTank.health}`, 1045, 0, 30, mainTank.colour);
+    r.DrawText(`Health : ${enemyTank.health}`, 0, 0, 30, enemyTank.colour);
+
+    // drawTanks(enemyTanks);
 
     r.EndDrawing();
 };

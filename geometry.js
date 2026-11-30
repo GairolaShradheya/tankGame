@@ -42,10 +42,10 @@ const checkCollisionWithBullet = function (circle, rec) {
     const recTop = rec.y;
     const recBottom = recTop + rec.height;
 
-    const circleStart = center.x - circle.radius;
-    const circleEnd = center.x + circle.radius;
-    const circleTop = center.y - circle.radius;
-    const circleBottom = center.y + circle.radius;
+    const circleStart = center.x - radius;
+    const circleEnd = center.x + radius;
+    const circleTop = center.y - radius;
+    const circleBottom = center.y + radius;
     return (
         areRangeOverlapping(circleStart, circleEnd, recStart, recEnd) &&
         areRangeOverlapping(circleTop, circleBottom, recTop, recBottom)
