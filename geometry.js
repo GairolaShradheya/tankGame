@@ -12,10 +12,7 @@ const areRangeOverlapping = function (
     range2Start,
     range2End,
 ) {
-    return (
-        isInRange(range1Start, range2Start, range2End) ||
-        isInRange(range1End, range2Start, range2End)
-    );
+    return range1Start <= range2End && range2Start <= range1End;
 };
 
 const checkCollisionRecs = function (rec1, rec2) {
@@ -52,8 +49,124 @@ const checkCollisionWithBullet = function (circle, rec) {
     );
 };
 
+const toRadian = (angle) => angle * (Math.PI / 180);
+const toDegree = (angle) => angle * (180 / Math.PI);
+const changeAngle = (angle) => toRadian(360 - (angle + 90));
+
+const getCorner = (center, radius, angle) => ({
+    x: center.x - radius * Math.cos(angle),
+    y: center.y - radius * Math.sin(angle),
+});
+
+const getCorners = (rect, angle) => {
+    const { x, y, width, height } = rect;
+    const center = { x: x + width / 2, y: y + height / 2 };
+    const mathAngle = changeAngle(angle);
+    const radius = Math.sqrt(width ** 2 + height ** 2) / 2;
+
+    const angles = [
+        mathAngle - Math.atan(width / height),
+        mathAngle + Math.atan(width / height),
+        mathAngle + Math.PI / 2 + Math.atan(height / width),
+        mathAngle - Math.PI / 2 - Math.atan(height / width),
+    ];
+    const corners = [];
+    for (const angle of angles) {
+        corners.push(getCorner(center, radius, angle));
+    }
+    return corners;
+};
+
+const normalize = (axis) => {
+    const length = Math.sqrt(axis.x ** 2 + axis.y ** 2);
+
+    return {
+        x: axis.x / length,
+        y: axis.y / length,
+    };
+};
+
+const getAxes = (corners) => {
+    const edge1 = {
+        x: corners[1].x - corners[0].x,
+        y: corners[1].y - corners[0].y,
+    };
+
+    const edge2 = {
+        x: corners[2].x - corners[1].x,
+        y: corners[2].y - corners[1].y,
+    };
+
+    const axis1 = {
+        x: -edge1.y,
+        y: edge1.x,
+    };
+
+    const axis2 = {
+        x: -edge2.y,
+        y: edge2.x,
+    };
+
+    return [normalize(axis1), normalize(axis2)];
+};
+
+function projectCorners(corners, axis) {
+    let min = Infinity;
+    let max = -Infinity;
+
+    for (const corner of corners) {
+        const projection = corner.x * axis.x + corner.y * axis.y;
+
+        min = Math.min(min, projection);
+        max = Math.max(max, projection);
+    }
+
+    return { min, max };
+}
+
+const hasGap = (projection1, projection2) => {
+    return !areRangeOverlapping(
+        projection1.min,
+        projection1.max,
+        projection2.min,
+        projection2.max,
+    );
+};
+
+const areOverlapping = (tank1, tank2) => {
+    const rect1Corners = getCorners(tank1.rect, tank1.rotation);
+    const rect2Corners = getCorners(tank2.rect, tank2.rotation);
+
+    const axeses = [...getAxes(rect1Corners), ...getAxes(rect2Corners)];
+
+    for (const axes of axeses) {
+        const rect1Projection = projectCorners(rect1Corners, axes);
+        const rect2Projection = projectCorners(rect2Corners, axes);
+        if (hasGap(rect1Projection, rect2Projection)) return false;
+    }
+
+    return true;
+};
+
+const areCornersColliding = (rect, c1, c2) => {
+    // for (const corner of corners) {
+    if (
+        areRangeOverlapping(c1.x, c2.x, rect.x, rect.x + rect.width) &&
+        areRangeOverlapping(c1.y, c2.y, rect.y, rect.y + rect.height)
+    ) {
+        return true;
+    }
+    // }
+    // return false;
+};
+
 module.exports = {
     getRandom,
+    getCorners,
+    getAxes,
+    projectCorners,
+    areOverlapping,
     checkCollisionRecs,
     checkCollisionWithBullet,
+    areCornersColliding,
 };
