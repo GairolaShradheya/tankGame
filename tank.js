@@ -4,18 +4,26 @@ const {
   checkCollisionRecs,
   getCorners,
   areCornersColliding,
+  getRandom,
   areOverlapping,
 } = require("./geometry");
 
-const createTank = function (name, x, y, width, height, speed, colour) {
+const createTank = function (name, x, y, excludedPos, colour) {
+  const width = 70;
+  const height = 120;
+  const speed = 3;
+
+  const rect = { x, y, width, height };
+  excludedPos.some((obst) => {
+    if (r.CheckCollisionRecs(rect, obst)) {
+      rect.x = getRandom(x + width, 1130);
+      rect.y = getRandom(y + height, 740);
+    }
+  });
+
   return {
     name,
-    rect: {
-      x,
-      y,
-      width,
-      height,
-    },
+    rect,
     origin: {
       x: width / 2,
       y: height / 2,
@@ -41,23 +49,6 @@ const createBullet = function (rect, rotation, speed) {
   };
 };
 
-const createObstacle = function (x, y, width, height) {
-  return {
-    rect: {
-      x,
-      y,
-      width,
-      height,
-    },
-    origin: {
-      x: width / 2,
-      y: height / 2,
-    },
-    rotation: 180,
-    colour: r.GRAY,
-  };
-};
-
 const drawTank = function (tank, texture) {
   const { rect, origin, rotation } = tank;
   r.DrawTexturePro(
@@ -73,30 +64,6 @@ const drawTank = function (tank, texture) {
     rotation + 180,
     r.WHITE,
   );
-};
-
-const drawObstacle = function (obstacle, texture) {
-  const { rect, origin, rotation, colour } = obstacle;
-  r.DrawRectanglePro(rect, origin, rotation, colour);
-  r.DrawTexturePro(
-    texture,
-    {
-      x: 100,
-      y: 0,
-      width: 700,
-      height: 700,
-    },
-    rect,
-    origin,
-    rotation + 180,
-    r.WHITE,
-  );
-};
-
-const drawObstacles = function (obstacles, texture) {
-  for (const obstacle of obstacles) {
-    drawObstacle(obstacle, texture);
-  }
 };
 
 const drawTanks = function (tanks) {
@@ -206,13 +173,13 @@ const updateBullet = function (tank, tank2, obstacles) {
   }
 };
 
+// const isTankCollided = (tank, otherTank, obstacles) => {};
+
 module.exports = {
   createTank,
   createBullet,
-  createObstacle,
   drawTank,
   drawTanks,
-  drawObstacles,
   rotateLeft,
   rotateRight,
   goAhead,

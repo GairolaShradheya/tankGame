@@ -9,25 +9,30 @@ const {
 const {
   createTank,
   createBullet,
-  createObstacle,
   drawTank,
-  drawObstacles,
   rotateLeft,
   rotateRight,
   goAhead,
   goBackward,
   updateBullet,
-  unshiftRec,
 } = require("./tank");
+
+const { createObstacle, drawObstacles } = require("./obstacle");
 
 const generateRandomObstacle = function (obstacles, numberOfObst) {
   if (numberOfObst === obstacles.length) return obstacles;
 
-  const randomX = getRandom(100, 1100);
-  const randomY = getRandom(100, 700);
+  const x = getRandom(100, 1100);
+  const y = getRandom(100, 700);
+  const width = 80;
+  const height = 80;
 
-  if (!obstacles.some((ob) => ob.x === randomX && ob.y === randomY)) {
-    obstacles.push(createObstacle(randomX, randomY, 80, 80, r.RED));
+  if (
+    !obstacles.some((ob) =>
+      r.CheckCollisionRecs({ x, y, width, height }, ob.rect),
+    )
+  ) {
+    obstacles.push(createObstacle(x, y, width, height, r.RED));
   }
 
   return generateRandomObstacle(obstacles, numberOfObst);
@@ -38,22 +43,22 @@ const setup = function () {
   r.InitWindow(1200, 800, "Game");
   r.SetTargetFPS(60);
 
+  const obstacles = generateRandomObstacle([], 5);
+  const excludedPos = obstacles.map((ob) => ob.rect);
+
   const mainTank = createTank(
     "Green",
     getRandom(600, 1130),
     getRandom(30, 740),
-    70,
-    120,
-    3,
+    excludedPos,
     r.GREEN,
   );
+  excludedPos.push(mainTank.rect);
   const enemyTank = createTank(
     "Red",
     getRandom(0, 530),
     getRandom(30, 740),
-    70,
-    120,
-    3,
+    excludedPos,
     r.RED,
   );
 
@@ -68,8 +73,6 @@ const setup = function () {
     obstacle: r.LoadTexture("./assets/rock.png"),
     rock: r.LoadTexture("./assets/rocky.png"),
   };
-
-  const obstacles = generateRandomObstacle([], 5);
 
   return { game, tanks: { mainTank, enemyTank }, obstacles, textures };
 };
@@ -124,21 +127,8 @@ const update = function (world) {
     world.game.cause = "Tanks crashed.";
     return;
   }
-  // if (
-  //     checkCollisionRecs(
-  //         unshiftRec(mainTank.rect, mainTank.origin),
-  //         unshiftRec(world.obstacles[0].rect, world.obstacles[0].origin),
-  //     )
-  // ) {
-  //     world.game.isOver = true;
-  //     world.game.cause = "Tanks crashed.";
-  //     return;
-  // }
-  // if (areOverlapping(mainTank, enemyTank)) {
-  //     world.game.isOver = true;
-  //     world.game.cause = "Tanks crashed.";
-  //     return;
-  // }
+
+  // if (isTankCollided(mainTank, enemyTank, obstacles)) return;
 };
 
 const draw = function (world) {
